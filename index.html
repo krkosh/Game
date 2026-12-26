@@ -3,7 +3,7 @@
 <title>ساندبوكس اليدين</title>
 <style>body{margin:0;background:#17324d;color:#fff;font-family:system-ui,sans-serif;text-align:center;padding:24px;line-height:1.8}button{font:700 24px system-ui;padding:16px 40px;border:0;border-radius:10px;background:#ffb000;color:#17324d}canvas{display:none}</style></head><body>
 <h1>ساندبوكس اليدين</h1><button id="go">ادخل VR</button><p id="msg"></p>
-<p>المشي: ادفع الأرض أو الجدران بيديك<br>الزناد الأيمن: صندوق جديد · زر الجانب (Grip): امسك وارمِ<br>للركوب: قرّب يدك من الطيارة أو الهليكوبتر واضغط Grip<br>B: انزل · Y: رجّع المركبات · X: امسح الصناديق · عصا اليمين: لف<br>الهليكوبتر: اليسار طلوع ولف، اليمين تحرك<br>الطيارة: اليسار (قدام/ورا) سرعة، اليمين توجيه وارتفاع</p>
+<p>المشي: العصا اليسار · القفز: A<br>الزناد الأيمن: صندوق جديد · زر الجانب (Grip): امسك وارمِ<br>للركوب: قرّب يدك من الطيارة أو الهليكوبتر واضغط Grip<br>B: انزل · Y: رجّع المركبات · X: امسح الصناديق · عصا اليمين: لف<br>الهليكوبتر: اليسار طلوع ولف، اليمين تحرك<br>الطيارة: اليسار (قدام/ورا) سرعة، اليمين توجيه وارتفاع</p>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -11,11 +11,26 @@ const scene=new T.Scene();scene.background=new T.Color(0x8fd0ff);
 const cam=new T.PerspectiveCamera(75,1,.05,2000),rig=new T.Group();rig.add(cam);scene.add(rig);
 const R=new T.WebGLRenderer({antialias:true});R.xr.enabled=true;document.body.appendChild(R.domElement);
 scene.add(new T.HemisphereLight(0xffffff,0x556644,1));
-const mat=c=>new T.MeshLambertMaterial({color:c});
-function box(w,h,d,c,x,y,z,p=scene){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.userData.h=V(w/2,h/2,d/2);p.add(m);return m}
+const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.65,metalness:.1});
+function box(w,h,d,c,x,y,z,p=scene){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;m.userData.h=V(w/2,h/2,d/2);p.add(m);return m}
 
 const solids=[box(600,1,600,0x5d9e4b,0,-.5,0)],props=[];
-scene.add(new T.GridHelper(600,200,0x3f7a35,0x3f7a35));
+
+const cv=document.createElement('canvas');cv.width=cv.height=256;const cx=cv.getContext('2d');cx.fillStyle='#6aae4c';cx.fillRect(0,0,256,256);
+for(let i=0;i<2500;i++){cx.fillStyle=['#5d9e42','#78bd57','#659f45','#82c460'][i%4];cx.fillRect(Math.random()*256,Math.random()*256,3,6)}
+const tex=new T.CanvasTexture(cv);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(150,150);tex.anisotropy=8;solids[0].material=new T.MeshStandardMaterial({map:tex,roughness:1});
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const sun=new T.DirectionalLight(0xfff0d0,.9);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.001;
+Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20,far:80});scene.add(sun,sun.target);
+scene.fog=new T.Fog(0xcfe8ff,60,320);
+scene.add(new T.Mesh(new T.SphereGeometry(900,24,12),new T.ShaderMaterial({side:T.BackSide,fog:false,
+ vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+ fragmentShader:'varying vec3 p;void main(){float h=max(normalize(p).y,0.);gl_FragColor=vec4(mix(vec3(.81,.91,1.),vec3(.22,.49,.88),pow(h,.6)),1.);}'})));
+function mesh(geo,c,x,y,z,p=scene){const m=new T.Mesh(geo,mat(c));m.position.set(x,y,z);m.castShadow=true;p.add(m);return m}
+const trunk=new T.CylinderGeometry(.2,.3,2,8),leaf=new T.ConeGeometry(1.4,2.6,9);
+for(let i=0;i<45;i++){const a=i*2.4,r=22+(i*13)%60,x=Math.cos(a)*r,z=Math.sin(a)*r;mesh(trunk,0x795548,x,1,z);mesh(leaf,0x2e7d32,x,3,z);mesh(leaf,0x388e3c,x,4.2,z).scale.setScalar(.7)}
+const puff=new T.SphereGeometry(6,10,8),white=new T.MeshBasicMaterial({color:0xffffff,fog:false});
+for(let i=0;i<36;i++){const g=Math.floor(i/3),m=new T.Mesh(puff,white);m.position.set(Math.cos(g*2.1)*(90+g*12)+(i%3)*7,55+g%4*8,Math.sin(g*2.1)*(90+g*12));m.scale.y=.5;scene.add(m)}
 [[0,.5,-6,4,1,3],[6,1.5,-10,3,3,3],[11,3,-14,3,6,3],[-9,2,-8,1,4,8],[-14,4,-20,6,8,6],[18,6,-28,5,12,5]].forEach(a=>solids.push(box(a[3],a[4],a[5],0xc9b79c,a[0],a[1],a[2])));
 function spawn(x,y,z){if(props.length>80)scene.remove(props.shift());const b=box(.45,.45,.45,[0xff7043,0xffca28,0x42a5f5,0xab47bc][props.length%4],x,y,z);b.userData.v=V();props.push(b);return b}
 for(let i=0;i<12;i++)spawn(-2+(i%4)*.5,.3+Math.floor(i/4)*.46,-3);
@@ -24,6 +39,8 @@ function vehicle(type,x,z){
  const g=new T.Group(),c=type=='heli'?0xe53935:0xeceff1;
  box(1.4,.2,2.4,c,0,.5,0,g);box(.1,.5,2.4,c,-.7,.8,0,g);box(.1,.5,2.4,c,.7,.8,0,g);box(1.4,.6,.2,c,0,.85,-1.2,g);box(.3,.3,2.6,c,0,.8,2.4,g);box(.1,1,.5,0x263238,0,1.3,3.5,g);
  let spin;
+ const glass=mesh(new T.SphereGeometry(.68,16,10,0,Math.PI*2,0,Math.PI/2),0x81d4fa,0,.6,-1.25,g);glass.material.transparent=true;glass.material.opacity=.45;glass.scale.set(1,.8,.8);
+ box(.04,.12,2.4,0xffca28,-.77,.85,0,g);box(.04,.12,2.4,0xffca28,.77,.85,0,g);box(.5,.12,.5,0x37474f,0,.66,.5,g);
  if(type=='heli'){box(.15,2,.15,0x263238,0,1.6,.9,g);spin=box(7,.05,.25,0x263238,0,2.65,.9,g);box(.25,.05,7,0x263238,0,0,0,spin);box(.1,.1,2.6,0x263238,-.7,.1,0,g);box(.1,.1,2.6,0x263238,.7,.1,0,g)}
  else{box(8,.12,1.1,0x1e88e5,0,.65,0,g);box(2.6,.1,.6,0x1e88e5,0,.85,3.4,g);spin=box(2,.16,.06,0x263238,0,.8,-1.4,g);[-.8,.8].forEach(i=>box(.15,.4,.4,0x263238,i,.2,0,g))}
  g.position.set(x,0,z);scene.add(g);return{type,g,spin,v:V(),yaw:0,pitch:0,roll:0,speed:0,home:V(x,0,z)}}
@@ -53,7 +70,7 @@ function input(dt){
    if(near)h.held=near;else if(v){riding=v;hands.forEach(x=>x.anchor=null)}}
   if(h.held){if(b[1]){h.held.position.copy(pos);h.held.userData.v.copy(h.vel)}else h.held=null}
   if(h.side=='right'){if(down(0)){const d=V(0,0,-1).applyQuaternion(cam.getWorldQuaternion(new T.Quaternion()));spawn(0,0,0).position.copy(world(cam)).addScaledVector(d,1.5)}
-   if(down(5))exit()}
+   if(down(5))exit();if(down(4)&&grounded&&!riding)vel.y=5.5}
   else{if(down(4)){props.forEach(o=>scene.remove(o));props.length=0}
    if(down(5)){exit();vehicles.forEach(v=>{v.g.position.copy(v.home);v.v.set(0,0,0);v.yaw=v.pitch=v.roll=v.speed=0})}}
   h.prev=b}
@@ -75,17 +92,15 @@ function drive(v,L,Rt,dt){
  if(g.position.y<0){g.position.y=0;v.pitch=Math.max(0,v.pitch)}
  g.rotation.set(v.pitch,v.yaw,v.roll,'YXZ')}
 
-function walk(dt){
- const move=V();let n=0;
- for(const h of hands){if(!h.pad||h.held)continue;
-  const p=world(h.g);
-  if(h.anchor){const d=p.clone().sub(h.anchor);if(d.dot(h.n)>.04||d.length()>.6)h.anchor=null}
-  if(!h.anchor){const q=p.clone(),nn=push(q,.08);if(nn){h.anchor=q;h.n.copy(nn)}}
-  if(h.anchor){move.add(h.anchor.clone().sub(p));n++}}
- if(n){move.divideScalar(n);rig.position.add(move);vel.copy(move).divideScalar(dt).clampLength(0,9)}
- else{vel.y-=9.8*dt;rig.position.addScaledVector(vel,dt)}
- const head=world(cam),body=head.clone();body.y-=.25;const q=body.clone(),nn=push(q,.22);
- if(nn){rig.position.add(q.sub(body));const into=vel.dot(nn);if(into<0)vel.addScaledVector(nn,-into);if(nn.y>0){vel.x*=.9;vel.z*=.9}}}
+let grounded=false;
+function walk(L,dt){
+ const f=V(0,0,-1).applyQuaternion(cam.getWorldQuaternion(new T.Quaternion()));f.y=0;f.normalize();
+ const m=V(-f.z,0,f.x).multiplyScalar(L[0]).addScaledVector(f,-L[1]).multiplyScalar(3.8);
+ vel.x=m.x;vel.z=m.z;vel.y-=12*dt;rig.position.addScaledVector(vel,dt);
+ const head=world(cam),body=V(head.x,rig.position.y+.7,head.z),q=body.clone(),n=push(q,.25);
+ if(n&&!n.y){rig.position.x+=q.x-body.x;rig.position.z+=q.z-body.z}
+ let top=-99;for(const o of solids){const h=o.userData.h,p=o.position,t=p.y+h.y;if(Math.abs(head.x-p.x)<h.x+.15&&Math.abs(head.z-p.z)<h.z+.15&&t<=rig.position.y+.4)top=Math.max(top,t)}
+ grounded=rig.position.y<=top;if(grounded){rig.position.y=top;vel.y=0}}
 
 let last=0;
 R.setAnimationLoop(t=>{
@@ -98,11 +113,12 @@ R.setAnimationLoop(t=>{
  else{const x=ax.right[0];
   if(Math.abs(x)>.7&&!turned){const a=world(cam);rig.rotation.y-=Math.sign(x)*Math.PI/6;const b=world(cam);rig.position.add(a.sub(b));turned=true}
   if(Math.abs(x)<.3)turned=false;
-  walk(dt)}
+  walk(ax.left,dt)}
  for(const o of props){if(hands.some(h=>h.held===o))continue;const v=o.userData.v;v.y-=9.8*dt;o.position.addScaledVector(v,dt);
   let n=push(o.position,.225);
   for(const k of props){if(k===o)continue;const d=o.position.clone().sub(k.position);if(Math.max(Math.abs(d.x),Math.abs(d.y),Math.abs(d.z))<.45){const a=Math.abs(d.y)>.3?'y':Math.abs(d.x)>Math.abs(d.z)?'x':'z';o.position[a]=k.position[a]+(Math.sign(d[a])||1)*.45;v[a]*=-.2;if(a=='y')n=V(0,1,0)}}
   if(n){const i=v.dot(n);if(i<0)v.addScaledVector(n,-i*1.2);v.multiplyScalar(.92)}}
+ const c=world(cam);sun.position.set(c.x+12,c.y+25,c.z+8);sun.target.position.copy(c);
  R.render(scene,cam)});
 
 const msg=document.getElementById('msg');
